@@ -197,10 +197,8 @@ function output(id,title,body){
  copy.className='btn secondary mini-btn';copy.textContent='Nusxa olish';
  copy.onclick=async()=>{try{await navigator.clipboard.writeText(body);toast('Matn nusxalandi')}catch(e){toast('Matnni belgilang va nusxa oling')}};
  actions.append(copy,save);top.append(actions);txt.className='typed-result';cursor.className='typing-cursor';el.append(top,txt,cursor);
- const map={'ideas-out':'ideas','script-out':'script','hook-out':'hook','caption-out':'caption','plan-out':'make-plan','analyze-out':'analyze-idea'};
- const trigger=$(map[id]);if(trigger){trigger.disabled=true;trigger.classList.add('is-loading');trigger.dataset.original=trigger.dataset.original||trigger.textContent;trigger.textContent='Tayyorlanmoqda…'}
  let i=0;const speed=body.length>900?8:body.length>500?12:18;
- typingTimers[id]=setInterval(()=>{i=Math.min(i+Math.max(1,Math.ceil(body.length/420)),body.length);txt.textContent=body.slice(0,i);if(i>=body.length){clearInterval(typingTimers[id]);delete typingTimers[id];cursor.remove();if(trigger){trigger.disabled=false;trigger.classList.remove('is-loading');trigger.textContent=trigger.dataset.original}}},speed);
+ typingTimers[id]=setInterval(()=>{i=Math.min(i+Math.max(1,Math.ceil(body.length/420)),body.length);txt.textContent=body.slice(0,i);if(i>=body.length){clearInterval(typingTimers[id]);delete typingTimers[id];cursor.remove()}},speed);
 }
 const val=id=>$(id).value.trim()||'umumiy kontent';
 const challenges=['Oddiy mavzuni 15 soniyalik sirli hikoyaga aylantir.','Videoni savol bilan boshla, javobini esa oxirida ber.','Bir voqeani ikki xil qahramon nigohidan hikoya qil.','Tomoshabinga tanlov ber: A yoki B?','Kutilmagan burilish bilan 3 qismli mini-serial o‘yla.','Ommabop trendni o‘z yo‘nalishingga moslab ko‘r.','Faqat 3 ta kadr bilan tushunarli hikoya yarat.','Videoning oxirida boshidagi voqeaga yangi ma’no ber.','Bir xatoni qiziqarli tajribaga aylantir.','Hech kim kutmagan savol bilan boshlanadigan video tuz.'];let challengeIndex=Math.floor(Date.now()/86400000)%challenges.length;$('challenge-text').textContent=challenges[challengeIndex];$('next-challenge').onclick=()=>{challengeIndex=(challengeIndex+1+Math.floor(Math.random()*3))%challenges.length;$('challenge-text').textContent=challenges[challengeIndex];toast('Yangi challenge tayyor!')};
