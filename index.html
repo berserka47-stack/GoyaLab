@@ -164,7 +164,7 @@ body{background:radial-gradient(ellipse at 8% 8%,rgba(70,93,255,.20),transparent
 <p class="notice">GoyaLab Creator Studio — reja va tahlil funksiyalari hozircha brauzer ichidagi qoidalar asosida ishlaydi. Haqiqiy AI ulanishi alohida xavfsiz server talab qiladi.</p></main></div></div><div class="toast" id="toast">Saqlandi</div>
 <script>
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=3", { updateViaCache: "none" }).catch(err => console.warn("Offline mode unavailable:", err)));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=4", { updateViaCache: "none" }).catch(err => console.warn("Offline mode unavailable:", err)));
 }
 let installPrompt = null;
 const installButton = document.getElementById("install-app");
@@ -205,12 +205,54 @@ function output(id,title,body){
 const val=id=>$(id).value.trim()||'umumiy kontent';
 const challenges=['Oddiy mavzuni 15 soniyalik sirli hikoyaga aylantir.','Videoni savol bilan boshla, javobini esa oxirida ber.','Bir voqeani ikki xil qahramon nigohidan hikoya qil.','Tomoshabinga tanlov ber: A yoki B?','Kutilmagan burilish bilan 3 qismli mini-serial o‘yla.','Ommabop trendni o‘z yo‘nalishingga moslab ko‘r.','Faqat 3 ta kadr bilan tushunarli hikoya yarat.','Videoning oxirida boshidagi voqeaga yangi ma’no ber.','Bir xatoni qiziqarli tajribaga aylantir.','Hech kim kutmagan savol bilan boshlanadigan video tuz.'];let challengeIndex=Math.floor(Date.now()/86400000)%challenges.length;$('challenge-text').textContent=challenges[challengeIndex];$('next-challenge').onclick=()=>{challengeIndex=(challengeIndex+1+Math.floor(Math.random()*3))%challenges.length;$('challenge-text').textContent=challenges[challengeIndex];toast('Yangi challenge tayyor!')};
 
-$('ideas').onclick=()=>{let t=val('topic'),p=$('platform').value,k=$('kind').value;let a=['“'+t+'” haqida ko‘pchilik bilmaydigan 5 ta fakt','Agar '+t+' olamida bitta qoida o‘zgarsa nima bo‘ladi?',''+t+': yangi boshlovchilar qiladigan 3 ta xato','Men '+t+' bo‘yicha kichik tajriba o‘tkazdim',''+t+' haqidagi eng katta savolga javob'];output('ideas-out',p+' · '+k,a.map((x,i)=>(i+1)+'. '+x).join('\n\n'))};
-$('script').onclick=()=>{let t=val('st'),d=$('duration').value,v=$('tone').value;let s='VIDEO: '+t+'\nDAVOMIYLIGI: '+d+' · USLUB: '+v+'\n\n[0–3 soniya] HOOK\n“Bugun sizga '+t+' haqida kutilmagan voqeani aytaman...”\n\n[3–15 soniya] KIRISH\nMavzuni tanishtir va tomoshabin nega oxirigacha ko‘rishi kerakligini ayt.\n\n[15–40 soniya] ASOSIY QISM\n1. Birinchi muhim voqea yoki fakt.\n2. Kichik muammo yoki kutilmagan burilish.\n3. Qiziqarli tafsilot bilan davom et.\n\n[40–55 soniya] YAKUN\nEng muhim xulosani ayt va keyingi qismga ishora qoldir.\n\n[55–60 soniya] CTA\n“Keyingi qismni kutayotgan bo‘lsangiz, fikringizni yozing!”';output('script-out','Video ssenariysi',s)};
-$('hook').onclick=()=>{let t=val('ht'),s=$('hs').value;let a=['“Siz '+t+' haqida hamma narsani bilaman deb o‘ylaysizmi? Unda buni ko‘ring.”','“'+t+' bilan bog‘liq eng sirli narsa hozir boshlanadi...”','“Bir qarashda oddiy, lekin '+t+' ichida katta sir bor.”','“Agar sizga '+t+' haqida faqat bitta haqiqatni aytsam-chi?”','“Oxirigacha ko‘ring — eng qiziq joyi hali oldinda.”'];output('hook-out',s+' · 5 ta variant',a.map((x,i)=>(i+1)+'. '+x).join('\n\n'))};
+const GOYALAB_AI_URL = "https://goyalab-ai.berserka47.workers.dev/api/generate";
+async function askGoyaAI(type, data) {
+  const response = await fetch(GOYALAB_AI_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type, data })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "AI bilan bog‘lanib bo‘lmadi.");
+  if (!result.text) throw new Error("AI javobi bo‘sh. Qayta urinib ko‘ring.");
+  return result.text;
+}
+async function runAI(buttonId, outputId, title, type, data) {
+  const button = $(buttonId);
+  const old = button.textContent;
+  button.disabled = true;
+  button.classList.add("is-loading");
+  button.textContent = "AI ishlayapti…";
+  try {
+    const answer = await askGoyaAI(type, data);
+    output(outputId, title, answer);
+  } catch (error) {
+    output(outputId, "Xatolik", error.message || "Noma’lum xatolik.");
+  } finally {
+    button.disabled = false;
+    button.classList.remove("is-loading");
+    button.textContent = old;
+  }
+}
 
-$('make-plan').onclick=()=>{const t=val('plan-topic'),p=$('plan-platform').value,g=$('plan-goal').value;const days=[['Dushanba','Tanishtiruv: mavzuingdagi eng qiziq savol'],['Seshanba','3 ta foydali fakt yoki maslahat'],['Chorshanba','Qisqa hikoya yoki tajriba'],['Payshanba','Tomoshabinlar savoliga javob'],['Juma','Kutilmagan burilishli video'],['Shanba','Trendni o‘z yo‘nalishingga mosla'],['Yakshanba','Hafta xulosasi va keyingi qismga teaser']];const body='YO‘NALISH: '+t+'\nPLATFORMA: '+p+'\nMAQSAD: '+g+'\n\n'+days.map((d,i)=>(i+1)+'. '+d[0]+'\n   Format: '+d[1]+'\n   Mavzu: '+t+' — '+d[1].toLowerCase()).join('\n\n')+'\n\nMASLAHAT: Har postdan keyin ko‘rishlar, tomosha davomiyligi va izohlarni kuzat. Eng yaxshi ishlagan formatni keyingi haftada takrorla.';output('plan-out','Sening 7 kunlik rejang',body)};
-$('analyze-idea').onclick=()=>{const raw=val('analyze-text'),p=$('analyze-platform').value;const s=raw.toLowerCase();let score=35,pros=[],cons=[],tips=[];if(raw.length>35){score+=15;pros.push('G‘oya yetarlicha tushuntirilgan.')}else{cons.push('G‘oya juda qisqa — nima sodir bo‘lishini aniqlashtir.')}if(/[?؟]/.test(raw)){score+=10;pros.push('Savol tomoshabinda qiziqish uyg‘otishi mumkin.')}else tips.push('Boshlanishiga qiziqarli savol qo‘sh.');if(/sir|kutilmagan|lekin|ammo|burilish|raqib|sinov|muammo|yechim/.test(s)){score+=15;pros.push('Qiziqish uyg‘otadigan ziddiyat yoki sir bor.')}else tips.push('Kichik muammo, sir yoki kutilmagan burilish kirit.');if(/qism|davom|keyingi|serial/.test(s)){score+=10;pros.push('Davomiy kontentga aylantirish imkoniyati bor.')}else tips.push('Agar mos bo‘lsa, keyingi video uchun ochiq savol qoldir.');if(/kim|qanday|nega|nima/.test(s)){score+=10;pros.push('Tomoshabinni javob izlashga undaydigan nuqta bor.')}else tips.push('Tomoshabin nimani bilishni xohlashini aniq ko‘rsat.');score=Math.min(score,95);const body='BAHOLASH: '+score+'/100\nPLATFORMA: '+p+'\n\nKUCHLI TOMONLARI\n'+(pros.length?pros.map(x=>'✓ '+x).join('\n'):'Hozircha aniq kuchli jihat topilmadi.')+'\n\nYAXSHILASH UCHUN\n'+(cons.concat(tips).length?cons.concat(tips).map(x=>'• '+x).join('\n'):'G‘oyani aniq hook va yakun bilan boyit.')+'\n\nKEYINGI QADAM\nG‘oyani 1 jumlada aytib ber, birinchi 3 soniyadagi hookni yoz, so‘ng videoda qanday natija yoki burilish bo‘lishini belgilab ol.\n\nEslatma: bu dastur ichki mezonlar asosida taxminiy tahlil qiladi, real auditoriya natijasini kafolatlamaydi.';output('analyze-out','G‘oya tahlili',body)};
-$('caption').onclick=()=>{let t=val('ct'),p=$('cp').value;output('caption-out',p+' · Caption',t+'. Sizningcha, keyingi videoda nimani ko‘rsatish kerak? Izohlarda yozing! ✨\n\n#uzbekistan #kontent #creator #'+p.replace(/\s/g,'')+' #video')};
-function renderSaved(){let el=$('saved-list');el.textContent='';if(!saved.length){el.textContent='Hozircha saqlangan natijalar yo‘q.';el.classList.add('empty');return}el.classList.remove('empty');saved.forEach((x,i)=>{let d=document.createElement('div'),b=document.createElement('b'),p=document.createElement('p'),del=document.createElement('button');d.className='idea';b.textContent=x.title;p.textContent=x.body;p.style.whiteSpace='pre-wrap';del.className='btn secondary';del.textContent='O‘chirish';del.onclick=()=>{saved.splice(i,1);localStorage.setItem('goyalab_saved',JSON.stringify(saved));renderSaved()};d.append(b,p,del);el.append(d)})}
+$("ideas").onclick = () => runAI("ideas", "ideas-out", "GoyaLab AI · 5 ta yangi g‘oya", "ideas", {
+  platform: $("platform").value, topic: val("topic"), kind: $("kind").value
+});
+$("script").onclick = () => runAI("script", "script-out", "GoyaLab AI · Video ssenariysi", "script", {
+  topic: val("st"), duration: $("duration").value, tone: $("tone").value
+});
+$("hook").onclick = () => runAI("hook", "hook-out", "GoyaLab AI · Kuchli hooklar", "hook", {
+  topic: val("ht"), style: $("hs").value
+});
+$("caption").onclick = () => runAI("caption", "caption-out", "GoyaLab AI · Caption & hashtag", "caption", {
+  description: val("ct"), platform: $("cp").value
+});
+$("make-plan").onclick = () => runAI("make-plan", "plan-out", "GoyaLab AI · 7 kunlik kontent reja", "planner", {
+  topic: val("plan-topic"), platform: $("plan-platform").value, goal: $("plan-goal").value
+});
+$("analyze-idea").onclick = () => runAI("analyze-idea", "analyze-out", "GoyaLab AI · G‘oya tahlili", "analyzer", {
+  idea: val("analyze-text"), platform: $("analyze-platform").value
+});
+
+function renderSaved()(){let el=$('saved-list');el.textContent='';if(!saved.length){el.textContent='Hozircha saqlangan natijalar yo‘q.';el.classList.add('empty');return}el.classList.remove('empty');saved.forEach((x,i)=>{let d=document.createElement('div'),b=document.createElement('b'),p=document.createElement('p'),del=document.createElement('button');d.className='idea';b.textContent=x.title;p.textContent=x.body;p.style.whiteSpace='pre-wrap';del.className='btn secondary';del.textContent='O‘chirish';del.onclick=()=>{saved.splice(i,1);localStorage.setItem('goyalab_saved',JSON.stringify(saved));renderSaved()};d.append(b,p,del);el.append(d)})}
 </script></body></html>
