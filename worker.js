@@ -1,5 +1,5 @@
 const APP_ORIGIN = "https://berserka47-stack.github.io";
-const MODEL = "gemini-helium";
+const MODEL = "gemini-3.8-flash";
 
 const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS, GET",
@@ -95,16 +95,18 @@ export default {
     if (!prompt) return json({ error: "Noma’lum vazifa turi." }, 400, origin);
 
     try {
-      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "x-goog-api-key": env.GEMINI_API_KEY
         },
         body: JSON.stringify({
-          model: MODEL,
-          input: prompt,
-          store: false
+          systemInstruction: {
+            parts: [{ text: "Sen GoyaLab Creator Studio ichidagi tajribali o‘zbek kontent-strategi va kreativ muharrirsan. Faqat ravon o‘zbek tilida, lotin yozuvida javob ber. Javob aniq, tushunarli, tartibli va amaliy bo‘lsin. Uydirma fakt yoki statistikani keltirma, natijani kafolatlama." }]
+          },
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.8, maxOutputTokens: 4096 }
         })
       });
 
@@ -118,7 +120,7 @@ export default {
         }, 502, origin);
       }
 
-      const text = String(result.output_text || "").trim();
+      const text = String(result.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\n") || "").trim();
       if (!text) return json({ error: "AI bo‘sh javob qaytardi. Qayta urinib ko‘ring." }, 502, origin);
       return json({ text, model: MODEL }, 200, origin);
     } catch (error) {
