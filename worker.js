@@ -1,5 +1,5 @@
 const APP_ORIGIN = "https://berserka47-stack.github.io";
-const MODEL = "gemini-3.8-flash";
+const MODEL = "gemini-helium";
 
 const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS, GET",
@@ -60,7 +60,7 @@ Platforma: ${platform}
 Quyidagi tartibda javob ber: 1) g‘oyaning qisqa mazmuni; 2) kuchli tomonlari; 3) noaniq yoki sust joylari; 4) aniq yaxshilash usullari; 5) yaxshilangan hook; 6) 3 qadamli amalga oshirish rejasi. Asossiz raqamli baho yoki viral bo‘lish kafolatini bermagin.`
   };
 
-  return tasks[type] || null;
+  return tasks[type] ? `${rules}\n\n${tasks[type]}` : null;
 }
 
 export default {
@@ -95,33 +95,32 @@ export default {
     if (!prompt) return json({ error: "Noma’lum vazifa turi." }, 400, origin);
 
     try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "x-goog-api-key": env.GEMINI_API_KEY
         },
         body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: "Sen GoyaLab Creator Studio ichidagi tajribali o‘zbek kontent-strategi va kreativ muharrirsan. Faqat ravon o‘zbek tilida, lotin yozuvida javob ber. Javob aniq, tushunarli, tartibli va amaliy bo‘lsin. Uydirma fakt yoki statistikani keltirma, natijani kafolatlama." }]
-          },
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.8, maxOutputTokens: 4096 }
+          model: MODEL,
+          input: prompt,
+          store: false
         })
       });
 
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        console.error("Gemini API error:", response.status, result?.error?.message || "unknown");
+        const providerMessage = String(result?.error?.message || "Noma’lum API xatosi").slice(0, 300);
+        console.error("Gemini API error:", response.status, providerMessage);
         return json({
           error: response.status === 429
             ? "Gemini so‘rov limiti vaqtincha tugadi. Birozdan keyin qayta urinib ko‘ring."
-            : "Gemini bilan bog‘lanishda xatolik yuz berdi. Cloudflare Logs orqali tekshirish mumkin."
+            : `Gemini API xatosi (${response.status}): ${providerMessage}`
         }, 502, origin);
       }
 
-      const text = String(result.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\n") || "").trim();
-      if (!text) return json({ error: "AI bo‘sh javob qaytardi. Qayta urinib ko‘ring." }, 502, origin);
+      const text = String(result.output_text || "").trim();
+      if (!text) return json({ error: "Gemini javobi bo‘sh. Cloudflare Logs orqali tekshiramiz." }, 502, origin);
       return json({ text, model: MODEL }, 200, origin);
     } catch (error) {
       console.error("Worker request failed:", error);
